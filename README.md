@@ -86,6 +86,10 @@ Debian builds `chromium` and `chromium-driver` from the same source, so their ve
 
 An add-on that installs a different Chromium version in its own Dockerfile can conflict with these packages. `ddev axe` uses whichever `chromedriver` comes first on the `PATH`, so that add-on also needs to install the matching driver.
 
+## Alternatives
+
+[Mschuddings/ddev-axe_a11y](https://github.com/Mschuddings/ddev-axe_a11y) also runs axe from DDEV, with a different approach: it runs the checker in its own container, writes HTML reports and can compare results with a baseline, but doesn't read sitemaps (it takes a CSV list of URLs). This add-on runs in the web container and prints axe's console output, so a check passes or fails the same way as in CI.
+
 ## Removal
 
 ```bash
