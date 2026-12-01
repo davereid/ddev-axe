@@ -6,7 +6,7 @@ DDEV add-on that adds a `ddev axe` command (`commands/web/axe`), running `@axe-c
 
 - Chromium and chromedriver come only from `webimage_extra_packages` in `config.axe.yaml`, so other add-ons that list the same packages share one install. Don't add a Dockerfile for the browser, and find binaries with `command -v` rather than fixed paths. The README's "Sharing Chromium with other add-ons" section documents this for other add-on authors; keep it in sync.
 - The defaults (`--tags wcag2a,wcag2aa,wcag21a,wcag21aa`, `--exit`, sitemap priority filtering) match davereid/axe-sitemap-action. Change them in both places, or not at all.
-- `AXE_CORE_CLI_VERSION` in `commands/web/axe` pins `@axe-core/cli`. Update it on purpose, along with the README's "Matching CI results" section.
+- `AXE_CORE_CLI_VERSION` in `commands/web/axe` pins `@axe-core/cli`. Renovate updates it through the regex manager in `renovate.json`, so keep the `AXE_CORE_CLI_VERSION=<version>` line in that form.
 - Write commit messages and pull request titles as [conventional commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `ci:` or `chore:`.
 
 ## Tests

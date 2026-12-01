@@ -61,7 +61,7 @@ ddev axe --disable color-contrast --sitemap
 
 The defaults and the sitemap filtering match [davereid/axe-sitemap-action](https://github.com/davereid/axe-sitemap-action) and the axe options it's used with in CI, so a page that passes locally should pass there too. Two things can still differ:
 
-- This add-on pins the `@axe-core/cli` version (currently 4.14.1). A CI job that runs `npm install -g @axe-core/cli` gets the latest one.
+- This add-on pins the `@axe-core/cli` version (`AXE_CORE_CLI_VERSION` in `commands/web/axe`), and Renovate updates it a week after each release. A CI job that runs `npm install -g @axe-core/cli` gets the latest one straight away.
 - Chromium comes from Debian, and CI may use Google Chrome, so the browser versions can differ.
 
 ## Sharing Chromium with other add-ons
