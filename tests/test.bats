@@ -83,6 +83,15 @@ health_checks() {
   run ddev axe --min-priority=0.8
   assert_failure
   assert_output --partial "--min-priority only works with --sitemap"
+
+  # Priorities range from 0.0 to 1.0.
+  run ddev axe --sitemap --min-priority=1.5
+  assert_failure
+  assert_output --partial "--min-priority must be a number from 0.0 to 1.0"
+
+  run ddev axe --sitemap --min-priority=abc
+  assert_failure
+  assert_output --partial "--min-priority must be a number from 0.0 to 1.0"
 }
 
 teardown() {
