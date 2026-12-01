@@ -1,0 +1,10 @@
+name: axe
+
+# Both files contain #ddev-generated, so `ddev add-on remove axe` removes them.
+# Nothing else needs cleaning up: the next `ddev restart` rebuilds the web image
+# without Chromium, unless another add-on still lists it.
+project_files:
+  - commands/web/axe
+  - config.axe.yaml
+
+ddev_version_constraint: '>= v1.24.10'

@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Check pages for accessibility problems with axe (@axe-core/cli)
+## Usage: axe [--sitemap[=URL]] [--min-priority=N] [axe options] [URL...]
+## Example: ddev axe\nddev axe https://example.ddev.site/contact\nddev axe --sitemap\nddev axe --sitemap --min-priority=0.8\nddev axe --rules color-contrast https://example.ddev.site/
+## ExecRaw: true
+
+set -eu -o pipefail
+
+AXE_CORE_CLI_VERSION=4.14.1
+
+usage() {
+  cat <<USAGE
+Usage: ddev axe [--sitemap[=URL]] [--min-priority=N] [axe options] [URL...]
+
+Checks the given URLs, or ${DDEV_PRIMARY_URL} when none is given.
+URLs need their http:// or https:// scheme.
+
+  --sitemap[=URL]     Check every URL in a sitemap or sitemap index
+                      (default: ${DDEV_PRIMARY_URL}/sitemap.xml)
+  --min-priority=N    With --sitemap, check only URLs whose <priority> is N or more
+
+Defaults: --tags wcag2a,wcag2aa,wcag21a,wcag21aa --exit, plus the web
+container's chromedriver. Other options go to axe; its own help follows.
+
+USAGE
+}
+
+# Prints the <loc> of each sitemap entry, following sitemap indexes.
+sitemap_urls() {
+  php -- "$1" "$2" <<'PHP'
+<?php
+function sitemap_urls(string $sitemap, ?float $min_priority): array {
+  $xml = @file_get_contents($sitemap);
+  $doc = new DOMDocument();
+  if ($xml === false || !@$doc->loadXML($xml)) {
+    fwrite(STDERR, "Could not read the sitemap at $sitemap\n");
+    exit(1);
+  }
+  $xpath = new DOMXPath($doc);
+  $urls = [];
+  foreach ($xpath->query('/*[local-name()="sitemapindex"]/*[local-name()="sitemap"]') as $entry) {
+    $urls = array_merge($urls, sitemap_urls(trim($xpath->evaluate('string(*[local-name()="loc"])', $entry)), $min_priority));
+  }
+  foreach ($xpath->query('/*[local-name()="urlset"]/*[local-name()="url"]') as $entry) {
+    $priority = trim($xpath->evaluate('string(*[local-name()="priority"])', $entry));
+    // Like axe-sitemap-action, an entry without a <priority> is left out when filtering.
+    if ($min_priority !== null && ($priority === '' || (float) $priority < $min_priority)) {
+      continue;
+    }
+    $urls[] = trim($xpath->evaluate('string(*[local-name()="loc"])', $entry));
+  }
+  return $urls;
+}
+
+$urls = array_unique(array_filter(sitemap_urls($argv[1], $argv[2] === '' ? null : (float) $argv[2])));
+echo $urls ? implode("\n", $urls) . "\n" : '';
+PHP
+}
+
+sitemap=""
+min_priority=""
+has_url=false
+axe_args=()
+for arg in "$@"; do
+  case "${arg}" in
+    --sitemap) sitemap="${DDEV_PRIMARY_URL}/sitemap.xml" ;;
+    --sitemap=*) sitemap="${arg#--sitemap=}" ;;
+    --min-priority=*) min_priority="${arg#--min-priority=}" ;;
+    -h | --help)
+      usage
+      axe_args=(--help)
+      break
+      ;;
+    *)
+      # Only arguments with a scheme count as URLs: others may be option values, like `--rules image-alt`.
+      case "${arg}" in *://*) has_url=true ;; esac
+      axe_args+=("${arg}")
+      ;;
+  esac
+done
+
+if [ -n "${min_priority}" ]; then
+  if [ -z "${sitemap}" ]; then
+    echo "--min-priority only works with --sitemap." >&2
+    exit 2
+  fi
+  if ! [[ "${min_priority}" =~ ^[0-9]*\.?[0-9]+$ ]]; then
+    echo "--min-priority must be a number, such as 0.5." >&2
+    exit 2
+  fi
+fi
+
+if [ -n "${sitemap}" ]; then
+  urls="$(sitemap_urls "${sitemap}" "${min_priority}")"
+  if [ -z "${urls}" ]; then
+    echo "No URLs to check in ${sitemap}." >&2
+    exit 1
+  fi
+  # shortcut: all URLs go to one axe run, which hits the kernel's argument limit at roughly 20,000 URLs; batch them if a sitemap gets that big.
+  mapfile -t sitemap_url_list <<<"${urls}"
+  echo "Checking ${#sitemap_url_list[@]} URLs from ${sitemap}"
+  axe_args+=("${sitemap_url_list[@]}")
+  has_url=true
+fi
+
+if [ "${has_url}" = false ] && [ "${axe_args[0]:-}" != "--help" ]; then
+  axe_args+=("${DDEV_PRIMARY_URL}")
+fi
+
+chromedriver_path="$(command -v chromedriver || true)"
+if [ -z "${chromedriver_path}" ]; then
+  echo "chromedriver isn't installed in the web container. Run 'ddev restart' to build it from .ddev/config.axe.yaml." >&2
+  exit 1
+fi
+
+# Use the web image's chromedriver instead of the one @axe-core/cli's chromedriver package would download.
+export CHROMEDRIVER_SKIP_DOWNLOAD=true
+export NPM_CONFIG_UPDATE_NOTIFIER=false
+
+# The defaults come first, so options given to `ddev axe` replace them.
+# Chromium in a container needs no-sandbox, and it doesn't trust DDEV's local HTTPS certificate.
+exec npx --yes "@axe-core/cli@${AXE_CORE_CLI_VERSION}" \
+  --tags wcag2a,wcag2aa,wcag21a,wcag21aa \
+  --exit \
+  --chromedriver-path "${chromedriver_path}" \
+  --chrome-options=no-sandbox,disable-dev-shm-usage,ignore-certificate-errors \
+  "${axe_args[@]}"

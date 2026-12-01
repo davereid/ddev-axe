@@ -1,0 +1,8 @@
+#ddev-generated
+# Debian's Chromium and its matching driver, for `ddev axe`.
+# Other add-ons that need a browser can list the same two packages in their own
+# .ddev/config.<add-on>.yaml: DDEV merges webimage_extra_packages from every
+# config.*.yaml, removes duplicates and installs them in one apt-get command.
+webimage_extra_packages:
+  - chromium
+  - chromium-driver

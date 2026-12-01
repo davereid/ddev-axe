@@ -1,0 +1,66 @@
+name: tests
+on:
+  # No paths filter on pull requests: required checks must report on every PR.
+  pull_request:
+  push:
+    branches: [ main, '[0-9]*.x' ] # Not release-please's own release-please--branches--1.x.
+    paths-ignore:
+      - "**.md"
+
+  schedule:
+    - cron: '25 08 * * *'
+
+  workflow_dispatch:
+    inputs:
+      debug_enabled:
+        type: boolean
+        description: Enable remote debugging session
+        required: false
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  tests:
+    name: Test (${{ matrix.os }}, DDEV ${{ matrix.ddev_version }})
+    permissions:
+      contents: read # Check out the add-on.
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        ddev_version: [stable, HEAD]
+      fail-fast: false
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: ddev/github-action-add-on-test@d614651ba8fffdb956ab7864f191c32353330d68 # v2.6.2
+        with:
+          ddev_version: ${{ matrix.ddev_version }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          debug_enabled: ${{ github.event.inputs.debug_enabled }}
+          addon_repository: ${{ env.GITHUB_REPOSITORY }}
+          addon_ref: ${{ env.GITHUB_REF }}
+
+  lint-actions:
+    name: Lint actions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Check out the code.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run actionlint
+        uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color -verbose # List the checked files, since a clean run prints nothing.
+      - name: Run zizmor
+        if: ${{ !cancelled() }} # Also report zizmor's findings when actionlint fails.
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false # Fail the job on findings instead of uploading them to code scanning.
