@@ -39,7 +39,7 @@ The first run downloads `@axe-core/cli` with `npx`, so it needs network access. 
 | ------ | ----------- |
 | `URL...` | The pages to check. Each needs its `http://` or `https://` scheme. Without URLs or `--sitemap`, the project's primary URL is checked. |
 | `--sitemap[=URL]` | Check every `<loc>` in a sitemap. Sitemap indexes are followed. Defaults to `<primary URL>/sitemap.xml`. |
-| `--min-priority=N` | With `--sitemap`, check only the entries whose `<priority>` is `N` or more. Entries without a `<priority>` are left out. |
+| `--min-priority=N` | With `--sitemap`, check only the entries whose `<priority>` is `N` or more. An entry without a `<priority>` counts as 0.5, the [sitemap protocol's](https://www.sitemaps.org/protocol.html) default, and the command says how many there were. |
 
 Any other option goes to axe. These defaults come first, so passing the same option replaces them:
 

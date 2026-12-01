@@ -57,21 +57,28 @@ health_checks() {
   run ddev axe --disable image-alt "https://${PROJNAME}.ddev.site/missing-alt.html"
   assert_success
 
-  # --sitemap checks both pages from /sitemap.xml.
+  # --sitemap checks every URL in /sitemap.xml.
   run ddev axe --sitemap
   assert_failure
-  assert_output --partial "Checking 2 URLs from https://${PROJNAME}.ddev.site/sitemap.xml"
+  assert_output --partial "Checking 3 URLs from https://${PROJNAME}.ddev.site/sitemap.xml"
   assert_output --partial 'Violation of "image-alt"'
+  refute_output --partial "no <priority>"
 
-  # --min-priority leaves out missing-alt.html (priority 0.5).
+  # index.html has no priority, so it counts as 0.5: included at 0.5, left out at 0.8.
+  run ddev axe --sitemap --min-priority=0.5
+  assert_failure
+  assert_output --partial "Checking 3 URLs from"
+  assert_output --partial "Sitemap URLs with no <priority>, counted as 0.5: 1"
+
   run ddev axe --sitemap --min-priority=0.8
   assert_success
   assert_output --partial "Checking 1 URLs from"
+  assert_output --partial "Sitemap URLs with no <priority>, counted as 0.5: 1"
 
   # A sitemap index is followed to its sitemaps.
   run ddev axe "--sitemap=https://${PROJNAME}.ddev.site/sitemap-index.xml"
   assert_failure
-  assert_output --partial "Checking 2 URLs from"
+  assert_output --partial "Checking 3 URLs from"
 
   run ddev axe --min-priority=0.8
   assert_failure

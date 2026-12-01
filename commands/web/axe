@@ -30,7 +30,7 @@ USAGE
 sitemap_urls() {
   php -- "$1" "$2" <<'PHP'
 <?php
-function sitemap_urls(string $sitemap, ?float $min_priority): array {
+function sitemap_urls(string $sitemap, ?float $min_priority, int &$no_priority): array {
   $xml = @file_get_contents($sitemap);
   $doc = new DOMDocument();
   if ($xml === false || !@$doc->loadXML($xml)) {
@@ -40,20 +40,30 @@ function sitemap_urls(string $sitemap, ?float $min_priority): array {
   $xpath = new DOMXPath($doc);
   $urls = [];
   foreach ($xpath->query('/*[local-name()="sitemapindex"]/*[local-name()="sitemap"]') as $entry) {
-    $urls = array_merge($urls, sitemap_urls(trim($xpath->evaluate('string(*[local-name()="loc"])', $entry)), $min_priority));
+    $urls = array_merge($urls, sitemap_urls(trim($xpath->evaluate('string(*[local-name()="loc"])', $entry)), $min_priority, $no_priority));
   }
   foreach ($xpath->query('/*[local-name()="urlset"]/*[local-name()="url"]') as $entry) {
-    $priority = trim($xpath->evaluate('string(*[local-name()="priority"])', $entry));
-    // Like axe-sitemap-action, an entry without a <priority> is left out when filtering.
-    if ($min_priority !== null && ($priority === '' || (float) $priority < $min_priority)) {
-      continue;
+    if ($min_priority !== null) {
+      $priority = trim($xpath->evaluate('string(*[local-name()="priority"])', $entry));
+      // The sitemap protocol's default priority: https://www.sitemaps.org/protocol.html
+      if ($priority === '') {
+        $priority = 0.5;
+        $no_priority++;
+      }
+      if ((float) $priority < $min_priority) {
+        continue;
+      }
     }
     $urls[] = trim($xpath->evaluate('string(*[local-name()="loc"])', $entry));
   }
   return $urls;
 }
 
-$urls = array_unique(array_filter(sitemap_urls($argv[1], $argv[2] === '' ? null : (float) $argv[2])));
+$no_priority = 0;
+$urls = array_unique(array_filter(sitemap_urls($argv[1], $argv[2] === '' ? null : (float) $argv[2], $no_priority)));
+if ($no_priority) {
+  fwrite(STDERR, "Sitemap URLs with no <priority>, counted as 0.5: $no_priority\n");
+}
 echo $urls ? implode("\n", $urls) . "\n" : '';
 PHP
 }
